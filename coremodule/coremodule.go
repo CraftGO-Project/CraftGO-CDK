@@ -68,7 +68,14 @@ type options struct {
 	depends     []string
 	softDepends []string
 	tracking    bool
+	updateRepo  string
 }
+
+// UpdateFrom names the GitHub repository ("owner/name") whose releases carry this module's
+// builds (D60). The web panel then shows new versions and updates the module in one click.
+// A release needs an asset per platform named <anything>-<goos>-<goarch> (".exe" on Windows)
+// and a SHA256SUMS (or checksums.txt) asset listing it; the tag is the version (v1.2.3).
+func UpdateFrom(repo string) Option { return func(o *options) { o.updateRepo = repo } }
 
 // DependsOn makes Core start this module only after the named modules run.
 func DependsOn(names ...string) Option {
@@ -112,7 +119,7 @@ func Connect(name, version string, opts ...Option) (*Module, error) {
 	if v := os.Getenv("CRAFTGO_TEST_API"); v != "" { // tests of Core's version check only
 		_, _ = fmt.Sscan(v, &api)
 	}
-	res, err := m.core.Register(ctx, &pb.RegisterRequest{Name: name, Version: version, Api: api, Depends: o.depends, SoftDepends: o.softDepends})
+	res, err := m.core.Register(ctx, &pb.RegisterRequest{Name: name, Version: version, Api: api, Depends: o.depends, SoftDepends: o.softDepends, UpdateRepo: o.updateRepo})
 	if err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("register: %w", err)
