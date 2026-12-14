@@ -16,10 +16,14 @@ package coremodule
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	pathpkg "path"
 	"strings"
 	"sync"
 	"time"
@@ -32,8 +36,8 @@ import (
 )
 
 // API is the CoreModule API version this SDK speaks (2: RESR, see Resr; 3: module calls and
-// events, see calls.go).
-const API = 3
+// events, see calls.go; 4: the bundled server plugin, see ServerPlugin).
+const API = 4
 
 type (
 	Player         = pb.Player
@@ -69,6 +73,9 @@ type options struct {
 	softDepends []string
 	tracking    bool
 	updateRepo  string
+	jarName     string
+	jar         []byte
+	jarErr      error
 }
 
 // UpdateFrom names the GitHub repository ("owner/name") whose releases carry this module's
@@ -76,6 +83,48 @@ type options struct {
 // A release needs an asset per platform named <anything>-<goos>-<goarch> (".exe" on Windows)
 // and a SHA256SUMS (or checksums.txt) asset listing it; the tag is the version (v1.2.3).
 func UpdateFrom(repo string) Option { return func(o *options) { o.updateRepo = repo } }
+
+// ServerPlugin bundles this module's server-side half (CraftGO-Docs D63): the jar of a Framework module
+// (CraftGO-Skill for CraftGO-SkillCore, say). CoreServer keeps it and every game server's CraftGO-Framework
+// loads it as a Framework module, so installing this CoreModule is the only install step: nothing goes into
+// the game servers' plugins/ folders. A game server that is running when the jar changes needs a restart
+// (the web panel says so on its card).
+//
+// fsys is usually an embed.FS of the folder the build copies the jar into; it must hold exactly one *.jar:
+//
+//	//go:embed serverplugin
+//	var serverPlugin embed.FS
+//	m, err := coremodule.Connect("skillcore", version, coremodule.ServerPlugin(serverPlugin))
+//
+// A folder without a jar (a build without the plugin, say) is not an error: the module then has none.
+func ServerPlugin(fsys fs.FS) Option {
+	return func(o *options) {
+		var found []string
+		o.jarErr = fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && strings.HasSuffix(strings.ToLower(path), ".jar") {
+				found = append(found, path)
+			}
+			return err
+		})
+		if o.jarErr != nil {
+			return
+		}
+		switch len(found) {
+		case 0:
+			return
+		case 1:
+			o.jarName = pathpkg.Base(found[0])
+			o.jar, o.jarErr = fs.ReadFile(fsys, found[0])
+		default:
+			o.jarErr = fmt.Errorf("ServerPlugin: %d jars found (%s); bundle exactly one", len(found), strings.Join(found, ", "))
+		}
+	}
+}
+
+// ServerPluginJar is ServerPlugin for a jar already in memory.
+func ServerPluginJar(fileName string, data []byte) Option {
+	return func(o *options) { o.jarName, o.jar = fileName, data }
+}
 
 // DependsOn makes Core start this module only after the named modules run.
 func DependsOn(names ...string) Option {
@@ -119,13 +168,49 @@ func Connect(name, version string, opts ...Option) (*Module, error) {
 	if v := os.Getenv("CRAFTGO_TEST_API"); v != "" { // tests of Core's version check only
 		_, _ = fmt.Sscan(v, &api)
 	}
-	res, err := m.core.Register(ctx, &pb.RegisterRequest{Name: name, Version: version, Api: api, Depends: o.depends, SoftDepends: o.softDepends, UpdateRepo: o.updateRepo})
+	if o.jarErr != nil {
+		_ = conn.Close()
+		return nil, o.jarErr
+	}
+	req := &pb.RegisterRequest{Name: name, Version: version, Api: api, Depends: o.depends, SoftDepends: o.softDepends, UpdateRepo: o.updateRepo}
+	if len(o.jar) > 0 {
+		sum := sha256.Sum256(o.jar)
+		req.ServerPlugin = &pb.ServerPlugin{FileName: o.jarName, Sha256: hex.EncodeToString(sum[:]), Size: int64(len(o.jar))}
+	}
+	res, err := m.core.Register(ctx, req)
 	if err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("register: %w", err)
 	}
 	m.config = res.Config
+	if res.UploadServerPlugin && len(o.jar) > 0 {
+		if err := m.uploadServerPlugin(o.jar); err != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("upload server plugin: %w", err)
+		}
+	}
 	return m, nil
+}
+
+func (m *Module) uploadServerPlugin(jar []byte) error {
+	ctx, cancel := context.WithTimeout(m.ctx(), 2*time.Minute)
+	defer cancel()
+	up, err := m.core.UploadServerPlugin(ctx)
+	if err != nil {
+		return err
+	}
+	for off := 0; off < len(jar); off += 1 << 20 {
+		end := min(off+1<<20, len(jar))
+		if err := up.Send(&pb.ServerPluginChunk{Data: jar[off:end]}); err != nil {
+			_, rerr := up.CloseAndRecv() // the real reason
+			if rerr != nil {
+				return rerr
+			}
+			return err
+		}
+	}
+	_, err = up.CloseAndRecv()
+	return err
 }
 
 func (m *Module) ctx() context.Context {
