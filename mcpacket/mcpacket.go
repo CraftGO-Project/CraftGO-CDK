@@ -208,6 +208,9 @@ const (
 	metaQuaternion = 36
 )
 
+// Data component type ids, protocol 774.
+const componentItemModel = 10
+
 func MetaByte(index byte, v byte) Meta {
 	return Meta{index, metaByte, func(b *buf) { b.byte1(v) }}
 }
@@ -223,6 +226,21 @@ func MetaText(index byte, text string) Meta {
 func MetaItem(index byte, item int32, count int32) Meta {
 	return Meta{index, metaItemStack, func(b *buf) { b.slot(item, count) }}
 }
+
+// MetaItemModel is a one-item stack carrying the item_model data component: the client draws the
+// resource pack's assets/<ns>/items/<path>.json ("ns:path") instead of the item's own model.
+// MotionEngine draws model bones this way.
+func MetaItemModel(index byte, item int32, model string) Meta {
+	return Meta{index, metaItemStack, func(b *buf) {
+		b.varint(1)
+		b.varint(item)
+		b.varint(1) // components to add
+		b.varint(0) // components to remove
+		b.varint(componentItemModel)
+		b.str(model)
+	}}
+}
+
 func MetaBlockState(index byte, state int32) Meta {
 	return Meta{index, metaBlockState, func(b *buf) { b.varint(state) }}
 }
