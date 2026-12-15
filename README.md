@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/CDK5-logo-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/CDK5-logo.svg">
-    <img alt="CraftGO CDK 5" src="assets/CDK5-logo.png" width="368">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/CDK-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/CDK-logo.svg">
+    <img alt="CraftGO CDK 5" src="assets/CDK-logo.png" width="372">
   </picture>
 </p>
 
@@ -43,6 +43,9 @@ go get github.com/CraftGO-Project/CraftGO-CDK/v5@latest   # CDK 5의 최신
 - gRPC 규격(`proto/coremodule/v1/coremodule.proto`)을 바꾸면: `protoc --go_out=. --go_opt=paths=source_relative --go-grpc_out=. --go-grpc_opt=paths=source_relative proto/coremodule/v1/coremodule.proto`,
   그리고 CoreServer가 그 RPC를 구현해야 하므로 **N을 올리는 일**입니다(CoreServer `internal/modules.API`도 같이).
 - 내기: `tools/release.sh`(다음 태그 보기) → `tools/release.sh minor` 또는 `patch`. 태그를 밀면 Actions가 확인하고 릴리스 "CDK N.M.P"를 만듭니다.
+- 로고: `logo` 워크플로가 태그마다 맨 위 로고를 다시 그려 main에 커밋합니다. 기본은 큰 번호만("CDK 5"). 큰 업데이트를 소수점으로 낼 때는
+  `tools/release.sh minor --logo`(태그 메시지에 `logo: 5.5`)로 "CDK 5.5"를 찍고, 아무 때나 Actions → logo → Run workflow에 번호를 넣어도 됩니다.
+  손으로는 `python3 tools/logo/gen.py 5.5`(PNG는 `rsvg-convert`가 있을 때). 숫자 글리프는 `tools/logo/glyphs.json`(프로젝트 주인의 CDK0~9 로고), 점은 글자 획 굵기의 네모.
 - 공개 함수를 더하거나 바꾸면 CoreServer `docs/coremodule-guide.md`·`docs/SKILL-COREMODULE.md`를 같이 고칩니다.
 
 기록: 2026-12-15 CoreServer 레포 `sdk/`에서 기록째 옮겨 왔습니다(`git subtree split`).

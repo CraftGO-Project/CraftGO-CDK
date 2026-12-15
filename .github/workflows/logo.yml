@@ -1,0 +1,41 @@
+name: logo
+# Redraws the README logo (assets/CDK-logo*.svg|png, tools/logo/gen.py) and commits it to main.
+# - A release tag vN.M.P: "CDK N" by default. A big release that should show its minor number puts a line
+#   "logo: N.M" in the tag message (tools/release.sh minor --logo).
+# - By hand: Actions > logo > Run workflow, with any number such as 5 or 5.5.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      number:
+        description: "Number to draw (5, 5.5, 12 ...)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: pick the number
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then n="${{ inputs.number }}"; else
+            tag=${GITHUB_REF_NAME}; n=${tag#v}; n=${n%%.*}
+            git fetch -q origin "refs/tags/$tag:refs/tags/$tag" --force
+            m=$(git tag -l --format='%(contents)' "$tag" | sed -n 's/^logo: *\([0-9][0-9.]*\) *$/\1/p' | head -1)
+            [ -n "$m" ] && n=$m
+          fi
+          echo "N=$n" >> "$GITHUB_ENV"
+          echo "logo number: $n (now $(cat tools/logo/current 2>/dev/null))"
+      - run: sudo apt-get install -y -q librsvg2-bin >/dev/null
+      - run: python3 tools/logo/gen.py "$N"
+      - name: commit if changed
+        run: |
+          git add assets tools/logo/current
+          if git diff --cached --quiet; then echo "logo already says $N"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "logo: CDK $N"
+          git push origin HEAD:main
