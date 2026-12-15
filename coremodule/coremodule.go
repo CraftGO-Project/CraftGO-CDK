@@ -36,8 +36,9 @@ import (
 )
 
 // API is the CoreModule API version this SDK speaks (2: RESR, see Resr; 3: module calls and
-// events, see calls.go; 4: the bundled server plugin, see ServerPlugin).
-const API = 4
+// events, see calls.go; 4: the bundled server plugin, see ServerPlugin; 5: game server commands,
+// see Resr.RegisterCommand). A CoreServer that speaks an older API refuses the module at Connect.
+const API = 5
 
 type (
 	Player         = pb.Player

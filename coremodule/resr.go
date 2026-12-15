@@ -28,6 +28,7 @@ type Resr struct {
 	servers  []string
 	handlers map[string][]func(*ResrEvent)
 	rules    map[string]bool
+	commands map[string]*CommandSpec // registered by this module (API 5)
 }
 
 // ResrEvent is one game event (RESR wire protocol v2).
@@ -189,4 +190,96 @@ func (p *ResrPlayer) Action(action string, payload map[string]any) error {
 		return fmt.Errorf("resr: player without a server")
 	}
 	return p.r.Action(p.server, p.UUID, action, payload)
+}
+
+// CommandSpec is a game server command owned by this module (API 5, CraftGO-Docs D75).
+type CommandSpec struct {
+	Name        string // [a-z0-9_-]{1,32}
+	Permission  string // Bukkit permission; "" = everyone
+	Description string
+	Usage       string
+	Aliases     []string
+	Args        []CommandArg // tab completion per argument position
+}
+
+// CommandArg is the tab completion of one argument position: fixed Words, or a Source the
+// server fills (PlayersHere, Worlds).
+type CommandArg struct {
+	Words  []string
+	Source string
+}
+
+const (
+	PlayersHere = "@players" // players on the sender's server that the sender can see
+	Worlds      = "@worlds"  // the worlds of the sender's server
+)
+
+// Words is a CommandArg of fixed words.
+func Words(w ...string) CommandArg { return CommandArg{Words: w} }
+
+// RegisterCommand puts a command on every game server for as long as this module runs (Core
+// keeps it alive and removes it when the module exits). Running it sends the RESR event
+// "command" with Data {name, label, args, console} and Loc = where the player stood:
+//
+//	r.RegisterCommand(coremodule.CommandSpec{Name: "home", Args: []coremodule.CommandArg{coremodule.Words("home", "base")}})
+//	r.On("command", func(e *coremodule.ResrEvent) {
+//		if e.Data["name"] != "home" { return } // other modules' and scripts' commands arrive too
+//		...
+//	})
+//
+// Registering the same name again replaces it; when only Args differ the server updates the tab
+// completion in place. Fails with AlreadyExists when another module or a running script owns
+// the name, and with Unimplemented on a CoreServer older than API 5.
+func (r *Resr) RegisterCommand(spec CommandSpec) error {
+	ctx, cancel := r.m.call()
+	defer cancel()
+	if _, err := r.m.core.ResrCommands(ctx, &pb.ResrCommandsRequest{Set: []*pb.ResrCommand{toPbCommand(&spec)}}); err != nil {
+		return err
+	}
+	c := spec
+	r.mu.Lock()
+	if r.commands == nil {
+		r.commands = map[string]*CommandSpec{}
+	}
+	r.commands[spec.Name] = &c
+	r.mu.Unlock()
+	return nil
+}
+
+// SetCommandArgs changes the tab completion of a command this module registered, e.g. a list of
+// names that changes while the module runs.
+func (r *Resr) SetCommandArgs(name string, args ...CommandArg) error {
+	r.mu.Lock()
+	cur := r.commands[name]
+	var spec CommandSpec
+	if cur != nil {
+		spec = *cur
+	}
+	r.mu.Unlock()
+	if cur == nil {
+		return fmt.Errorf("resr: command %q is not registered by this module", name)
+	}
+	spec.Args = args
+	return r.RegisterCommand(spec)
+}
+
+// UnregisterCommand removes a command this module registered (it also goes when the module exits).
+func (r *Resr) UnregisterCommand(name string) error {
+	ctx, cancel := r.m.call()
+	defer cancel()
+	if _, err := r.m.core.ResrCommands(ctx, &pb.ResrCommandsRequest{Remove: []string{name}}); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	delete(r.commands, name)
+	r.mu.Unlock()
+	return nil
+}
+
+func toPbCommand(s *CommandSpec) *pb.ResrCommand {
+	c := &pb.ResrCommand{Name: s.Name, Permission: s.Permission, Description: s.Description, Usage: s.Usage, Aliases: s.Aliases}
+	for _, a := range s.Args {
+		c.Args = append(c.Args, &pb.ResrCommandArg{Words: a.Words, Source: a.Source})
+	}
+	return c
 }
