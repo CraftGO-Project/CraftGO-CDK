@@ -2,11 +2,11 @@ package coremodule
 
 // Module-to-module calls and events (CoreModuleApi 3, CraftGO-Docs D30). Core passes bytes;
 // the module that offers a method or topic defines its payload (and usually ships a small
-// client package, like SkillCore's skillcore/client).
+// client package, like SkillEngine's skillengine/client).
 //
 //	m.Handle("greet", func(c *coremodule.Call) ([]byte, error) { return []byte("hi " + c.From), nil })
 //	out, err := m.Call(ctx, "other", "greet", nil)       // in another module
-//	m.Listen("skillcore", "hit", func(e *coremodule.ModuleEvent) { ... })
+//	m.Listen("skillengine", "hit", func(e *coremodule.ModuleEvent) { ... })
 //	m.Emit("something.happened", payload)
 
 import (

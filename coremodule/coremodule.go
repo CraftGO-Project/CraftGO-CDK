@@ -85,7 +85,7 @@ type options struct {
 func UpdateFrom(repo string) Option { return func(o *options) { o.updateRepo = repo } }
 
 // ServerPlugin bundles this module's server-side half (CraftGO-Docs D63): the jar of a Framework module
-// (CraftGO-Skill for CraftGO-SkillCore, say). CoreServer keeps it and every game server's CraftGO-Framework
+// (CraftGO-Skill for CraftGO-SkillEngine, say). CoreServer keeps it and every game server's CraftGO-Framework
 // loads it as a Framework module, so installing this CoreModule is the only install step: nothing goes into
 // the game servers' plugins/ folders. A game server that is running when the jar changes needs a restart
 // (the web panel says so on its card).
@@ -94,7 +94,7 @@ func UpdateFrom(repo string) Option { return func(o *options) { o.updateRepo = r
 //
 //	//go:embed serverplugin
 //	var serverPlugin embed.FS
-//	m, err := coremodule.Connect("skillcore", version, coremodule.ServerPlugin(serverPlugin))
+//	m, err := coremodule.Connect("skillengine", version, coremodule.ServerPlugin(serverPlugin))
 //
 // A folder without a jar (a build without the plugin, say) is not an error: the module then has none.
 func ServerPlugin(fsys fs.FS) Option {

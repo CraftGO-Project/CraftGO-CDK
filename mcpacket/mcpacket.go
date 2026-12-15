@@ -1,6 +1,6 @@
 // Package mcpacket encodes the clientbound play packets that CoreModules draw with through
 // Gate (SendPacket/SendPackets): client-only display entities, particles and sounds. Shared by
-// SkillCore, MotionEngine and realtimeHUD (CraftGO-Docs specs/skillcore.md 6).
+// SkillEngine, MotionEngine and realtimeHUD (CraftGO-Docs specs/skillcore.md 6).
 //
 // Only Minecraft 1.21.11 (protocol 774) for now: Supported says whether a player's protocol can
 // be drawn for. Every function returns one packet payload: packet id varint + data, the format
