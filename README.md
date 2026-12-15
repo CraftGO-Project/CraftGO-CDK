@@ -1,3 +1,11 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/CDK5-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/CDK5-logo.svg">
+    <img alt="CraftGO CDK 5" src="assets/CDK5-logo.png" width="368">
+  </picture>
+</p>
+
 # CraftGO-CDK
 
 **CDK (CraftGO Core Development Kit)**: CoreModule(Go, CoreServer 옆에서 도는 모듈)이 임포트하는 Go 패키지입니다 (CraftGO-Docs D82).
