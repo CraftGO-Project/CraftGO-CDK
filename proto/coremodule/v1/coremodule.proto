@@ -1,0 +1,287 @@
+// CoreModule <-> ModuleManagementCore (D18, D19, plan-phase3-core.md C2).
+//
+// Core is the gRPC server. It starts each executable in plugins/ with
+// CRAFTGO_CORE_ADDR and CRAFTGO_MODULE_TOKEN in the environment; the module
+// dials that address and calls Register first. Every call carries the token
+// in the "craftgo-module-token" metadata. API version: CoreModuleApi = 5 (2 adds ResrRules; 3 adds module-to-module Call/Reply,
+// Emit/Listen, AllocEntityIds, SendPackets and soft_depends, CraftGO-Docs D30; 4 adds the bundled server plugin, D63;
+// 5 adds ResrCommands, D75, and SendResourcePack with ResourcePackStatus events, D74). Core accepts modules built for 1 to 5.
+syntax = "proto3";
+
+package craftgo.coremodule.v1;
+
+option go_package = "github.com/CraftGO-Project/CraftGO-CoreServer/sdk/proto/coremodule/v1;coremodulev1";
+
+service Core {
+  // First call. Waits until every module in depends is running (up to 10 s).
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  // Everything Core tells the module, until Shutdown. Open it once, right after Register.
+  rpc Events(EventsRequest) returns (stream Event);
+
+  rpc Players(Empty) returns (PlayersResponse);
+  rpc SendPacket(SendPacketRequest) returns (Empty);
+  rpc SendMessage(TextRequest) returns (Empty);
+  rpc SendActionBar(TextRequest) returns (Empty);
+  rpc Kick(TextRequest) returns (Empty);
+  rpc Move(MoveRequest) returns (Empty);
+  rpc Tracked(TrackedRequest) returns (TrackedResponse);
+  // Redis on every server's Redis. Channels must start with "craftgo:<module name>:" or "craftgo:core:".
+  rpc Publish(PublishRequest) returns (Empty);
+  // Messages arrive on Events as RedisMessage.
+  rpc Subscribe(SubscribeRequest) returns (Empty);
+  rpc Log(LogRequest) returns (Empty);
+  // RESR (CraftGO-Docs D28, API 2): adds/removes subscription rules in resr:rules:@all on every
+  // game server's Redis and tells the servers to reload. Answers the configured server ids, whose
+  // events arrive on resr:events:<id> (Subscribe) and whose actions go to resr:actions:<id> (Publish).
+  rpc ResrRules(ResrRulesRequest) returns (ResrRulesResponse);
+
+  // --- API 3: modules talk to each other through Core (D30). Core passes bytes and never knows a module by name.
+  // Calls a method of another module. Core sends it to the target's Events as IncomingCall; the target answers
+  // with Reply. UNAVAILABLE when the target is not running, DEADLINE_EXCEEDED when it does not answer in time.
+  rpc Call(CallRequest) returns (CallResponse);
+  rpc Reply(ReplyRequest) returns (Empty);
+  // Events: the sender names a topic; every module that Listens to (sender, topic) gets it. No listener: dropped.
+  rpc Emit(EmitRequest) returns (Empty);
+  rpc Listen(ListenRequest) returns (Empty);
+  // A range of entity ids for client-only (fake) entities, from 2_000_000_000 up, never given twice.
+  rpc AllocEntityIds(AllocEntityIdsRequest) returns (AllocEntityIdsResponse);
+  // Several packets to several players in one call; each player's packets go out in one write, in order.
+  rpc SendPackets(SendPacketsRequest) returns (SendPacketsResponse);
+
+  // --- API 4: the module's server-side half (D63). A module that named a server_plugin in Register and got
+  // upload_server_plugin back sends the jar here, in order, in chunks of at most 1 MiB. Core keeps it and hands
+  // it to every game server's Framework, which loads it as a Framework module (not a plugin in plugins/).
+  rpc UploadServerPlugin(stream ServerPluginChunk) returns (Empty);
+
+  // --- API 5: game server commands owned by a module (CraftGO-Docs D43, D75). Core writes them to
+  // resr:commands:@all on every game server's Redis (same form as the script SDKs) and keeps them alive while
+  // the module runs: it renews expires_at every 5 s and removes them when the module exits. Running one sends
+  // the RESR event "command" (data {name, label, args, console}, loc = where the player stood).
+  // ALREADY_EXISTS when another module or a running script owns the name. Setting a command again with only
+  // other args changes the tab completion in place.
+  rpc ResrCommands(ResrCommandsRequest) returns (Empty);
+
+  // --- API 5: resource packs (CraftGO-Docs D74, specs/rpack.md 5.3). Queued through Gate's pack handler: a
+  // proxy-sent pack stays across server switches, packs go one at a time, the same id replaces that pack on the
+  // client, and a pack whose sha1 is already applied is a no-op. Every client answer reaches every running module
+  // on Events as ResourcePackStatus.
+  rpc SendResourcePack(ResourcePackRequest) returns (Empty);
+}
+
+message Empty {}
+
+message RegisterRequest {
+  string name = 1;          // [a-z0-9_-]{1,32}, unique
+  string version = 2;
+  int32 api = 3;            // the CoreModuleApi the module was built for
+  repeated string depends = 4;
+  repeated string soft_depends = 5; // API 3: started first when present, not needed
+  // GitHub repository ("owner/name") whose releases carry this module's builds (D60): the web
+  // panel offers one-click updates from it. Optional; Cores that do not know it ignore it.
+  string update_repo = 6;
+  // API 4 (D63): the Framework module jar this CoreModule carries. Absent: it has none (one it had before is dropped).
+  ServerPlugin server_plugin = 7;
+}
+
+message ServerPlugin {
+  string file_name = 1;     // e.g. "CraftGO-Skill.jar": [A-Za-z0-9._-]+\.jar
+  string sha256 = 2;        // hex, lower case
+  int64 size = 3;           // bytes, at most 64 MiB
+}
+
+message RegisterResponse {
+  bytes config = 1;         // plugins/<name>.yml, empty if none
+  int32 api = 2;            // Core's CoreModuleApi
+  bool upload_server_plugin = 3; // API 4: Core does not have this server_plugin yet; send it with UploadServerPlugin
+}
+
+message ServerPluginChunk { bytes data = 1; }
+
+message EventsRequest {
+  bool tracking = 1;        // also send entity position changes (D27); can be many per second
+}
+
+message Player {
+  string id = 1;
+  string name = 2;
+  string server = 3;
+  int32 protocol = 4;
+}
+
+message PlayerEvent {
+  string kind = 1;          // join | switch | leave
+  Player player = 2;
+  string from = 3;
+  string to = 4;
+}
+
+message Entity {
+  bytes uuid = 1;           // 16 bytes
+  int32 entity_id = 2;
+  string type = 3;
+  string world = 4;
+  double x = 5;
+  double y = 6;
+  double z = 7;
+  float yaw = 8;
+  float pitch = 9;
+  repeated string viewers = 10; // player UUIDs
+}
+
+message TrackingChange {
+  string server = 1;
+  repeated Entity changed = 2;
+  repeated bytes removed = 3;
+}
+
+message RedisMessage {
+  string channel = 1;
+  bytes payload = 2;
+}
+
+message Shutdown {}
+
+message Event {
+  oneof kind {
+    PlayerEvent player = 1;
+    TrackingChange tracking = 2;
+    RedisMessage message = 3;
+    Shutdown shutdown = 4;
+    IncomingCall call = 5;      // API 3
+    ModuleEvent module_event = 6; // API 3
+    ResourcePackStatus resource_pack = 7; // API 5
+  }
+}
+
+message ResourcePackRequest {
+  string player = 1;
+  string id = 2;            // pack UUID
+  string url = 3;
+  string sha1 = 4;          // 40 hex characters
+  bool required = 5;        // the client must accept or is disconnected
+  string prompt = 6;        // text on the prompt; "" = the client's default
+}
+
+// A client's answer to a pack: accepted | downloaded | loaded | declined | failed | invalid_url | reload_failed | discarded.
+message ResourcePackStatus {
+  string player = 1;
+  string pack = 2;
+  string status = 3;
+}
+
+// A call another module (or Core's admin API, from = "core") made to this module. Answer with Reply(call_id).
+message IncomingCall {
+  uint64 call_id = 1;
+  string from = 2;
+  string method = 3;
+  bytes payload = 4;
+  uint32 deadline_ms = 5;
+}
+
+message ModuleEvent {
+  string module = 1;
+  string topic = 2;
+  bytes payload = 3;
+}
+
+message PlayersResponse { repeated Player players = 1; }
+
+message SendPacketRequest {
+  string player = 1;
+  bytes payload = 2;        // packet id varint + data, play state, the player's protocol
+}
+
+message TextRequest {
+  string player = 1;
+  string text = 2;
+}
+
+message MoveRequest {
+  string player = 1;
+  string server = 2;
+}
+
+message TrackedRequest { string server = 1; }
+message TrackedResponse { repeated Entity entities = 1; }
+
+message PublishRequest {
+  string channel = 1;
+  bytes payload = 2;
+}
+
+message SubscribeRequest { string channel = 1; }
+
+message LogRequest {
+  string level = 1;         // debug | info | warn | error
+  string message = 2;
+}
+
+message ResrRulesRequest {
+  repeated string add = 1;     // e.g. "join:*", "block_break:DIAMOND_ORE"
+  repeated string remove = 2;
+}
+
+message ResrRulesResponse {
+  repeated string servers = 1; // configured server ids
+}
+
+message ResrCommandsRequest {
+  repeated ResrCommand set = 1;   // add or replace
+  repeated string remove = 2;     // names this module owns
+}
+
+message ResrCommand {
+  string name = 1;                // [a-z0-9_-]{1,32}
+  string permission = 2;          // Bukkit permission; empty = everyone
+  string description = 3;
+  string usage = 4;
+  repeated string aliases = 5;    // [a-z0-9_-]{1,32}
+  repeated ResrCommandArg args = 6; // tab completion per argument position
+}
+
+// One argument position: fixed words, or a source the server fills ("@players" = players on that
+// server the sender can see, "@worlds"). words wins when both are set.
+message ResrCommandArg {
+  repeated string words = 1;
+  string source = 2;
+}
+
+message CallRequest {
+  string target = 1;
+  string method = 2;
+  bytes payload = 3;
+  uint32 timeout_ms = 4;    // default 2000, at most 10000
+}
+
+message CallResponse { bytes payload = 1; }
+
+message ReplyRequest {
+  uint64 call_id = 1;
+  bytes payload = 2;
+  string error = 3;         // non-empty: the call fails with this message
+  uint32 code = 4;          // gRPC status code for the error (default UNKNOWN)
+}
+
+message EmitRequest {
+  string topic = 1;         // [a-z0-9_.-]{1,64}
+  bytes payload = 2;        // at most 64 KiB
+}
+
+message ListenRequest {
+  string module = 1;
+  string topic = 2;         // "*" = every topic of that module
+}
+
+message AllocEntityIdsRequest { uint32 count = 1; } // 1..1_000_000
+message AllocEntityIdsResponse {
+  int32 first = 1;
+  uint32 count = 2;
+}
+
+message PlayerPackets {
+  string player = 1;
+  repeated bytes payloads = 2; // each: packet id varint + data, play state, the player's protocol
+}
+
+message SendPacketsRequest { repeated PlayerPackets players = 1; }
+message SendPacketsResponse { repeated string failed = 1; } // players that are not online (others were sent)

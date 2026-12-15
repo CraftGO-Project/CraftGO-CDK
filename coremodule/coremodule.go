@@ -1,4 +1,7 @@
-// Package coremodule is what a CoreModule imports (D18, D19). A CoreModule is
+// Package coremodule is the CDK (CraftGO Core Development Kit, CraftGO-Docs D82): what a CoreModule
+// imports (D18, D19). The CDK is its own Go module, github.com/CraftGO-Project/CraftGO-CoreServer/sdk,
+// tagged sdk/v1.N.P: N is the CoreModule API (API below) and P counts CDK-only releases, which need
+// no new CoreServer. A CoreModule is
 // an ordinary Go program put in CoreServer's plugins/ folder; CoreServer starts
 // it and this package connects it back:
 //
@@ -24,6 +27,7 @@ import (
 	"io/fs"
 	"os"
 	pathpkg "path"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -32,10 +36,10 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
-	pb "github.com/CraftGO-Project/CraftGO-CoreServer/proto/coremodule/v1"
+	pb "github.com/CraftGO-Project/CraftGO-CoreServer/sdk/proto/coremodule/v1"
 )
 
-// API is the CoreModule API version this SDK speaks (2: RESR, see Resr; 3: module calls and
+// API is the CoreModule API version this CDK speaks, the N of its tag sdk/v1.N.P (2: RESR, see Resr; 3: module calls and
 // events, see calls.go; 4: the bundled server plugin, see ServerPlugin; 5: game server commands,
 // see Resr.RegisterCommand, and resource packs, see SendResourcePack). A CoreServer that speaks an older API refuses the module at Connect.
 const API = 5
@@ -241,6 +245,26 @@ func (m *Module) call() (context.Context, context.CancelFunc) {
 
 // Config is plugins/<name>.yml (empty if there is none).
 func (m *Module) Config() []byte { return m.config }
+
+// DataDir returns the module's own folder, CoreServer's plugins/<name>/, creating it if needed. Keep
+// settings and small state there (coremodule-guide 6). It sits next to the executable, which CoreServer
+// starts with plugins/ as its working directory, so do not build "plugins/<name>" by hand: that is
+// plugins/plugins/<name>. The executable is named after its repository (CraftGO-<Name>), never <name>.
+// A CDK helper: it needs nothing new from CoreServer (CraftGO-Docs D82).
+func (m *Module) DataDir() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = real
+	}
+	dir := filepath.Join(filepath.Dir(exe), m.Name)
+	if fi, err := os.Stat(dir); err == nil && !fi.IsDir() {
+		return "", fmt.Errorf("plugins/%s is a file (the executable?); name the executable after the repository, e.g. CraftGO-<Name>", m.Name)
+	}
+	return dir, os.MkdirAll(dir, 0o755)
+}
 
 // OnPlayer is called for every join, server switch and leave, one at a time.
 func (m *Module) OnPlayer(f func(*PlayerEvent)) {
