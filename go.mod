@@ -1,4 +1,4 @@
-module github.com/CraftGO-Project/CraftGO-CoreServer/sdk
+module github.com/CraftGO-Project/CraftGO-CDK/v5
 
 go 1.26.9
 

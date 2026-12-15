@@ -1,7 +1,7 @@
 // Package coremodule is the CDK (CraftGO Core Development Kit, CraftGO-Docs D82): what a CoreModule
-// imports (D18, D19). The CDK is its own Go module, github.com/CraftGO-Project/CraftGO-CoreServer/sdk,
-// tagged sdk/v1.N.P: N is the CoreModule API (API below) and P counts CDK-only releases, which need
-// no new CoreServer. A CoreModule is
+// imports (D18, D19). The CDK is the repository CraftGO-Project/CraftGO-CDK, Go module
+// github.com/CraftGO-Project/CraftGO-CDK/v5, tagged vN.M.P: N is the CoreModule API (API below) and the
+// /vN of the import path, M and P are CDK-only releases, which need no new CoreServer. A CoreModule is
 // an ordinary Go program put in CoreServer's plugins/ folder; CoreServer starts
 // it and this package connects it back:
 //
@@ -36,10 +36,10 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
-	pb "github.com/CraftGO-Project/CraftGO-CoreServer/sdk/proto/coremodule/v1"
+	pb "github.com/CraftGO-Project/CraftGO-CDK/v5/proto/coremodule/v1"
 )
 
-// API is the CoreModule API version this CDK speaks, the N of its tag sdk/v1.N.P (2: RESR, see Resr; 3: module calls and
+// API is the CoreModule API version this CDK speaks: the major version N of its tag vN.M.P (2: RESR, see Resr; 3: module calls and
 // events, see calls.go; 4: the bundled server plugin, see ServerPlugin; 5: game server commands,
 // see Resr.RegisterCommand, and resource packs, see SendResourcePack). A CoreServer that speaks an older API refuses the module at Connect.
 const API = 5

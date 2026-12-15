@@ -1,0 +1,27 @@
+name: release
+# A tag vN.M.P publishes CDK N.M.P (CraftGO-Docs D82): N must be the CoreModule API in coremodule.API and the
+# /vN of go.mod. Tag with tools/release.sh patch|minor.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: tag matches the API
+        run: |
+          api=$(sed -n 's/^const API = \([0-9][0-9]*\).*/\1/p' coremodule/coremodule.go)
+          [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+)\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag must be vN.M.P"; exit 1; }
+          [ "${BASH_REMATCH[1]}" = "$api" ] || { echo "::error::tag major ${BASH_REMATCH[1]} but coremodule.API is $api"; exit 1; }
+          echo "API=$api" >> "$GITHUB_ENV"
+      - run: go vet ./... && go test ./...
+      - name: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "CDK ${GITHUB_REF_NAME#v}" --generate-notes

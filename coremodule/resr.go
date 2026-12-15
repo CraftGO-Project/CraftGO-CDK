@@ -6,7 +6,7 @@ import (
 
 	"github.com/vmihailenco/msgpack/v5"
 
-	pb "github.com/CraftGO-Project/CraftGO-CoreServer/sdk/proto/coremodule/v1"
+	pb "github.com/CraftGO-Project/CraftGO-CDK/v5/proto/coremodule/v1"
 )
 
 // Resr reaches into the game servers through RESR, which every CraftGO-Framework runs

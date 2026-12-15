@@ -17,7 +17,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	pb "github.com/CraftGO-Project/CraftGO-CoreServer/sdk/proto/coremodule/v1"
+	pb "github.com/CraftGO-Project/CraftGO-CDK/v5/proto/coremodule/v1"
 )
 
 type ModuleEvent = pb.ModuleEvent

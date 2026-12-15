@@ -10,7 +10,7 @@ syntax = "proto3";
 
 package craftgo.coremodule.v1;
 
-option go_package = "github.com/CraftGO-Project/CraftGO-CoreServer/sdk/proto/coremodule/v1;coremodulev1";
+option go_package = "github.com/CraftGO-Project/CraftGO-CDK/v5/proto/coremodule/v1;coremodulev1";
 
 service Core {
   // First call. Waits until every module in depends is running (up to 10 s).

@@ -2642,7 +2642,7 @@ const file_proto_coremodule_v1_coremodule_proto_rawDesc = "" +
 	"\vSendPackets\x12).craftgo.coremodule.v1.SendPacketsRequest\x1a*.craftgo.coremodule.v1.SendPacketsResponse\x12^\n" +
 	"\x12UploadServerPlugin\x12(.craftgo.coremodule.v1.ServerPluginChunk\x1a\x1c.craftgo.coremodule.v1.Empty(\x01\x12X\n" +
 	"\fResrCommands\x12*.craftgo.coremodule.v1.ResrCommandsRequest\x1a\x1c.craftgo.coremodule.v1.Empty\x12\\\n" +
-	"\x10SendResourcePack\x12*.craftgo.coremodule.v1.ResourcePackRequest\x1a\x1c.craftgo.coremodule.v1.EmptyBTZRgithub.com/CraftGO-Project/CraftGO-CoreServer/sdk/proto/coremodule/v1;coremodulev1b\x06proto3"
+	"\x10SendResourcePack\x12*.craftgo.coremodule.v1.ResourcePackRequest\x1a\x1c.craftgo.coremodule.v1.EmptyBLZJgithub.com/CraftGO-Project/CraftGO-CDK/v5/proto/coremodule/v1;coremodulev1b\x06proto3"
 
 var (
 	file_proto_coremodule_v1_coremodule_proto_rawDescOnce sync.Once
