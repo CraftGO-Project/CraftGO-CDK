@@ -37,7 +37,7 @@ import (
 
 // API is the CoreModule API version this SDK speaks (2: RESR, see Resr; 3: module calls and
 // events, see calls.go; 4: the bundled server plugin, see ServerPlugin; 5: game server commands,
-// see Resr.RegisterCommand). A CoreServer that speaks an older API refuses the module at Connect.
+// see Resr.RegisterCommand, and resource packs, see SendResourcePack). A CoreServer that speaks an older API refuses the module at Connect.
 const API = 5
 
 type (
@@ -45,7 +45,19 @@ type (
 	PlayerEvent    = pb.PlayerEvent
 	TrackingChange = pb.TrackingChange
 	Entity         = pb.Entity
+	// ResourcePackStatus is a client's answer to a pack: Player, Pack (UUID) and Status, one of
+	// "accepted", "downloaded", "loaded", "declined", "failed", "invalid_url", "reload_failed", "discarded".
+	ResourcePackStatus = pb.ResourcePackStatus
 )
+
+// ResourcePack is a pack to offer with SendResourcePack.
+type ResourcePack struct {
+	ID       string // UUID; sending the same ID again replaces that pack on the client
+	URL      string // where the client downloads the zip (http or https)
+	SHA1     string // 40 hex characters of the zip's SHA-1
+	Required bool   // the client must accept or is disconnected
+	Prompt   string // text on the client's prompt; "" = the client's default
+}
 
 // Module is a connected CoreModule.
 type Module struct {
@@ -59,6 +71,7 @@ type Module struct {
 	mu       sync.Mutex
 	onPlayer []func(*PlayerEvent)
 	onTrack  []func(*TrackingChange)
+	onPack   []func(*ResourcePackStatus)
 	onMsg    map[string][]func([]byte)
 	tracking bool
 	resr     *Resr
@@ -243,6 +256,14 @@ func (m *Module) OnTracking(f func(*TrackingChange)) {
 	m.onTrack = append(m.onTrack, f)
 }
 
+// OnResourcePack is called with every client's answer to a resource pack (from any module's
+// SendResourcePack), one at a time like OnPlayer.
+func (m *Module) OnResourcePack(f func(*ResourcePackStatus)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.onPack = append(m.onPack, f)
+}
+
 // Subscribe listens to a Redis channel on the game servers' Redis.
 func (m *Module) Subscribe(channel string, f func(payload []byte)) error {
 	m.mu.Lock()
@@ -274,7 +295,7 @@ func (m *Module) Run() error {
 			return err
 		}
 		m.mu.Lock()
-		players, tracks, msgs, events := m.onPlayer, m.onTrack, m.onMsg, m.onEvent
+		players, tracks, packs, msgs, events := m.onPlayer, m.onTrack, m.onPack, m.onMsg, m.onEvent
 		m.mu.Unlock()
 		switch k := e.Kind.(type) {
 		case *pb.Event_Player:
@@ -284,6 +305,10 @@ func (m *Module) Run() error {
 		case *pb.Event_Tracking:
 			for _, f := range tracks {
 				f(k.Tracking)
+			}
+		case *pb.Event_ResourcePack:
+			for _, f := range packs {
+				f(k.ResourcePack)
 			}
 		case *pb.Event_Message:
 			for _, f := range msgs[k.Message.Channel] {
@@ -320,6 +345,18 @@ func (m *Module) SendPacket(player string, payload []byte) error {
 	ctx, cancel := m.call()
 	defer cancel()
 	_, err := m.core.SendPacket(ctx, &pb.SendPacketRequest{Player: player, Payload: payload})
+	return err
+}
+
+// SendResourcePack offers a resource pack to the player through Gate (CraftGO-Docs D74). Gate keeps
+// the pack across server switches and sends packs one at a time; the answers arrive on OnResourcePack.
+// A pack whose SHA1 the client already applied is a no-op.
+func (m *Module) SendResourcePack(player string, p ResourcePack) error {
+	ctx, cancel := m.call()
+	defer cancel()
+	_, err := m.core.SendResourcePack(ctx, &pb.ResourcePackRequest{
+		Player: player, Id: p.ID, Url: p.URL, Sha1: p.SHA1, Required: p.Required, Prompt: p.Prompt,
+	})
 	return err
 }
 
