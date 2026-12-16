@@ -81,6 +81,9 @@ type Module struct {
 	resr     *Resr
 	handlers map[string]Handler
 	onEvent  map[string][]func(*ModuleEvent)
+
+	scriptHandlers map[string]ScriptHandler // HandleScript (scripts.go)
+	scriptSlots    chan struct{}
 }
 
 // Option changes how Connect registers.
