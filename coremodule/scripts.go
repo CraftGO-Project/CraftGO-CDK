@@ -1,6 +1,6 @@
 package coremodule
 
-// Methods RESR scripts can call by module name (CraftGO-Docs D93). A web panel script (Python or JS,
+// Methods RESR scripts can call by module name (CraftGO-Docs D94). A web panel script (Python or JS,
 // RESR SDK) writes
 //
 //	perm = s.module("permcore")
