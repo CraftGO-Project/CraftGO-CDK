@@ -22,7 +22,7 @@ AI용 요약 [docs/SKILL-COREMODULE.md](https://github.com/CraftGO-Project/Craft
 
 ## 받기
 
-비공개 레포라 한 번만: `go env -w GOPRIVATE=github.com/CraftGO-Project/*`, `gh auth login`, `gh auth setup-git`.
+공개 레포라 토큰이나 `GOPRIVATE` 설정이 필요 없습니다.
 
 ```bash
 go get github.com/CraftGO-Project/CraftGO-CDK/v5@latest   # CDK 5의 최신
