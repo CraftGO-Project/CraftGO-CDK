@@ -1,0 +1,44 @@
+CraftGO License 1.0
+Based on the MIT License, limited to CraftGO. This is not the MIT License.
+
+Copyright (c) 2026 SKARCH218
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, subject to the following conditions:
+
+1. CraftGO only. The Software may be used only for programs and servers that
+   work with the CraftGO platform provided by the copyright holder.
+
+2. No other system. The Software, including its code, protocols and
+   documentation, may not be used to create, run or support another platform
+   or ecosystem, or a replacement for CraftGO-CoreServer. Stand-ins used only
+   to test CraftGO programs are allowed.
+
+3. Name. Every program that uses the Software must have a name that begins
+   with "CraftGO-". It must not be presented as official without the copyright
+   holder's permission.
+
+4. Notice. This copyright notice and license must be included in all copies or
+   substantial portions of the Software, and apply to those copies too.
+
+Any other use needs the copyright holder's written permission. Breaking these
+conditions ends the permission. Code you write yourself remains yours.
+Third-party components remain under their own licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+--------------------------------------------------------------------------------
+한국어 요약 (영어 전문이 우선합니다)
+
+- CraftGO에서 동작하는 프로그램과 서버에만 쓸 수 있습니다. 그 안에서는 자유롭게 쓰고, 고치고, 배포할 수 있습니다.
+- 이 코드, 통신 규격, 문서로 다른 플랫폼이나 생태계, CraftGO-CoreServer 대체품을 만들 수 없습니다.
+- 이것을 활용한 프로그램의 이름은 반드시 "CraftGO-"로 시작해야 하며, 허락 없이 공식이라고 표시할 수 없습니다.
+- 사본에는 저작권 표시와 이 라이선스를 넣어야 합니다. 직접 쓴 코드의 권리는 작성자에게 있습니다.

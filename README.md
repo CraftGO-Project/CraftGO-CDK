@@ -50,3 +50,7 @@ go get github.com/CraftGO-Project/CraftGO-CDK/v5@latest   # CDK 5의 최신
 - 공개 함수를 더하거나 바꾸면 CoreServer `docs/coremodule-guide.md`·`docs/SKILL-COREMODULE.md`를 같이 고칩니다.
 
 기록: 2026-12-15 CoreServer 레포 `sdk/`에서 기록째 옮겨 왔습니다(`git subtree split`).
+
+## 라이선스
+
+[CraftGO License](LICENSE): CraftGO에서만 쓸 수 있고, 이것으로 다른 플랫폼이나 생태계를 만들 수 없습니다. 활용한 프로그램의 이름은 `CraftGO-`로 시작해야 합니다. MIT 문구를 바탕으로 했지만 오픈소스 라이선스는 아닙니다.
