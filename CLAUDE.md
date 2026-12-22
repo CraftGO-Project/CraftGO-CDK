@@ -7,3 +7,4 @@ CoreModule(Go)이 임포트하는 CDK(CraftGO Core Development Kit, CraftGO-Docs
 - `proto/`를 바꾸면 생성 코드를 같은 커밋에 넣고, CoreServer `internal/modules`(구현, `API`)와 `docs/coremodule-guide.md`·`docs/SKILL-COREMODULE.md`도 고칩니다.
 - 마인크래프트 1.21.11 고정(`mcpacket`). 다른 버전 분기 없음.
 - 검사: `go vet ./... && go test ./...`. 릴리스: `tools/release.sh minor|patch`.
+- 화면을 만들기 전에: [DESIGN.md](DESIGN.md)가 가리키는 CraftGO-DesignSystem의 디자인 기준 (배치, 탭과 팝업, 색, 아이콘)
